@@ -136,6 +136,26 @@ svg text{paint-order:stroke;stroke:var(--card);stroke-width:4px;font:500 13px Ba
 .tctl .row{justify-content:center}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .linkb{background:none;border:0;color:var(--red);font:600 13px Barlow,sans-serif;cursor:pointer;padding:0;text-decoration:underline}
+.ex header .row{flex-wrap:nowrap}
+.enw{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;align-items:center}
+@media(max-width:600px){.er .enw{grid-column:1/-1}}
+.lib{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.lib button{text-align:left;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;cursor:pointer;font:600 16px Barlow,sans-serif;min-height:44px}
+.lib button:hover{border-color:var(--red)}
+.lib button span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+#sheet{position:fixed;inset:0;background:#000a;z-index:9;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.sbox{background:var(--bg);color:var(--ink);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+@media(min-width:720px){#sheet{align-items:center}.sbox{border-radius:18px;max-height:88vh}}
+.sbox header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.sbox h2{margin:0}
+.vid{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;margin-bottom:8px}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.sbox a{color:var(--red);font-weight:600}
+.sbox a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.steps{padding-left:1.4em;margin:8px 0}
+.steps li{margin-bottom:6px}
+.err{background:color-mix(in srgb,var(--red) 10%,transparent);border-radius:10px;padding:10px 12px;margin:12px 0 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -143,6 +163,7 @@ svg text{paint-order:stroke;stroke:var(--card);stroke-width:4px;font:500 13px Ba
 <header class="top"><div class="in"><div><h1 id="title">Entrenar</h1><p id="status">Se guarda en este navegador</p></div><p class="date" id="today"></p></div></header>
 <main id="main"></main>
 <div id="rest" hidden><span>Descanso</span><b id="rleft">1:30</b><button data-act="t-adj" data-v="-15" aria-label="Restar 15 segundos">−15</button><button data-act="t-adj" data-v="15" aria-label="Sumar 15 segundos">+15</button><button data-act="t-skip">Saltar</button></div>
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shtitle"><div class="sbox"><header><h2 id="shtitle"></h2><button class="ic" data-act="sh-close" aria-label="Cerrar">×</button></header><div id="shbody"></div></div></div>
 <div id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" data-act="undo">Deshacer</button></div>
 <nav class="tabs" aria-label="Secciones">
 <button data-act="tab" data-t="train"><svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>Entrenar</button>
@@ -178,6 +199,38 @@ const PRESET=[
  {id:'pull',name:'Tirón',ex:[['Peso muerto',3,5,100,180],['Dominadas',4,8,0,120],['Remo con barra',4,8,55,90],['Curl de bíceps con barra',3,12,25,60]]},
  {id:'legs',name:'Piernas',ex:[['Sentadilla',4,6,80,180],['Prensa',3,10,140,120],['Peso muerto rumano',3,10,70,90],['Elevación de gemelos',4,15,60,60]]}
 ].map(r=>({id:r.id,name:r.name,ex:r.ex.map(([name,sets,reps,kg,rest])=>({name,sets,reps,kg,rest}))}));
+const EXI={
+ 'Press de banca':{v:'fqsTgdTPRQU',ch:'Ejercicios en 1 minuto | Borja Yus',m:'pectoral, tríceps y parte delantera del hombro',s:['Acostate con los ojos debajo de la barra y los pies firmes en el piso.','Juntá las escápulas y mantené un arco leve en la espalda baja, con la cola apoyada.','Agarrá la barra un poco más ancho que los hombros y bajala controlada hasta la parte baja del pecho.','Empujá hacia arriba hasta estirar los brazos, sin despegar la cola del banco.'],e:'abrir los codos en cruz (90° del cuerpo). Mantenelos a unos 45–70°. Con cargas pesadas, usá topes de seguridad o alguien que te asista.'},
+ 'Press militar':{v:'WREUHExSxDc',ch:'Vitar Club',m:'hombros, tríceps y abdomen',s:['De pie, pies al ancho de la cadera, barra apoyada arriba del pecho y agarre apenas más ancho que los hombros.','Apretá glúteos y abdomen para que el cuerpo quede firme.','Empujá la barra en línea recta hacia arriba, corriendo la cabeza un poco hacia atrás para dejarla pasar.','Arriba, la barra queda sobre la mitad del pie y la cabeza vuelve adelante. Bajá controlado.'],e:'arquear la espalda baja para ayudarte a empujar. Si pasa, bajá el peso.'},
+ 'Press inclinado con mancuernas':{v:'sL6xN9EVDfE',ch:'Octavio Peralta',m:'parte alta del pectoral, hombro y tríceps',s:['Poné el banco a 30–45°.','Arrancá con las mancuernas a la altura del pecho y los codos un poco por debajo de los hombros.','Empujá hacia arriba acercando las mancuernas, sin chocarlas.','Bajá lento hasta sentir el estiramiento en el pecho.'],e:'inclinar demasiado el banco: pasás a trabajar más hombro que pecho.'},
+ 'Extensión de tríceps en polea':{v:'bluq3g4XIWg',ch:'Spartano41',m:'tríceps',s:['Parate frente a la polea alta y agarrá la barra o la cuerda.','Pegá los codos a los costados y apenas inclinate hacia adelante.','Estirá los brazos por completo moviendo solo los codos.','Volvé lento sin que los codos se separen del cuerpo.'],e:'mover los hombros y usar el peso del cuerpo para bajar la polea.'},
+ 'Peso muerto':{v:'kancsOn7CJY',ch:'Fit Generation',m:'glúteos, isquiotibiales, espalda y agarre',s:['Pies al ancho de la cadera, con la barra sobre la mitad del pie.','Agarrá la barra justo por fuera de las piernas y bajá la cadera hasta que las tibias toquen la barra.','Pecho arriba y espalda recta; tensá todo el cuerpo antes de levantar.','Empujá el piso con las piernas y llevá la cadera adelante, con la barra pegada al cuerpo todo el recorrido.'],e:'redondear la espalda baja. Si no podés mantenerla recta, bajá el peso.'},
+ 'Dominadas':{v:'myYYGyQKLz8',ch:'Álvaro Gamese',m:'dorsales, bíceps y espalda alta',s:['Colgate de la barra con las palmas hacia adelante, un poco más ancho que los hombros.','Antes de tirar, bajá los hombros alejándolos de las orejas.','Tirá llevando los codos hacia las costillas hasta que el mentón pase la barra.','Bajá controlado hasta estirar los brazos.'],e:'balancearse o hacer medias repeticiones. Si todavía no te salen, usá una banda elástica o la máquina asistida.'},
+ 'Remo con barra':{v:'VBhFIZWMKUs',ch:'Your House Fitness',m:'dorsales, espalda media y bíceps',s:['Inclinate desde la cadera con las rodillas un poco flexionadas, torso a unos 45° o más.','Espalda recta y barra colgando debajo de los hombros.','Tirá la barra hacia el ombligo juntando las escápulas.','Bajá controlado sin cambiar la inclinación del torso.'],e:'levantar el torso en cada repetición para ayudarte con el impulso.'},
+ 'Curl de bíceps con barra':{v:'uDLZNOqv3EA',ch:'APTA Vital Sport',m:'bíceps y braquial',s:['De pie, agarrá la barra con las palmas hacia adelante, al ancho de los hombros.','Pegá los codos a los costados.','Subí la barra flexionando solo los codos.','Bajá lento hasta estirar los brazos.'],e:'balancear el cuerpo o adelantar los codos para subir más peso.'},
+ 'Sentadilla':{v:'9D7zI27gFHM',ch:'Pancho Andreu',m:'cuádriceps, glúteos, aductores y abdomen',s:['Barra sobre los trapecios, pies al ancho de los hombros con las puntas un poco hacia afuera.','Respirá hondo y apretá el abdomen antes de bajar.','Bajá llevando la cadera atrás y abajo, con las rodillas en la misma dirección que las puntas de los pies.','Bajá hasta que la cadera quede a la altura de las rodillas o más abajo, y subí empujando con todo el pie.'],e:'que las rodillas se vayan hacia adentro o que se levanten los talones.'},
+ 'Prensa':{v:'hl-EJUQ2yuc',ch:'Galvistrainer',m:'cuádriceps y glúteos',s:['Apoyá bien la espalda y la cola en el respaldo.','Pies al ancho de los hombros en el centro de la plataforma.','Bajá hasta donde puedas sin que la cola se despegue del asiento.','Empujá sin trabar del todo las rodillas al final.'],e:'bajar de más y despegar la cola del respaldo: carga la espalda baja.'},
+ 'Peso muerto rumano':{v:'rjvlSfZ-PQw',ch:'Fit Generation',m:'isquiotibiales y glúteos',s:['De pie con la barra, rodillas apenas flexionadas.','Llevá la cadera hacia atrás con la espalda recta y la barra pegada a las piernas.','Bajá hasta sentir un estiramiento fuerte atrás del muslo (suele ser un poco debajo de las rodillas).','Volvé empujando la cadera hacia adelante.'],e:'flexionar mucho las rodillas (se convierte en sentadilla) o redondear la espalda.'},
+ 'Elevación de gemelos':{v:'RLX8HFAOIhg',ch:'Rodrigo Bermejo Trainer',m:'gemelos y sóleo',s:['Apoyá las puntas de los pies en un escalón o plataforma, con los talones libres.','Bajá los talones hasta estirar bien.','Subí lo más alto que puedas y sostené 1 o 2 segundos.','Bajá lento.'],e:'rebotar abajo y hacer recorridos cortos.'},
+ 'Fondos':{v:'OgjaUueRiII',ch:'Vitar Club',m:'pectoral inferior, tríceps y hombros',s:['Sostenete en las paralelas con los brazos estirados.','Bajá flexionando los codos; inclinar un poco el torso adelante trabaja más el pecho.','Bajá hasta que los hombros queden a la altura de los codos, siempre que no te duela.','Empujá hasta estirar los brazos.'],e:'bajar de más con los hombros cayendo hacia adelante.'},
+ 'Hip thrust':{v:'2DVaazHpotc',ch:'Your House Fitness',m:'glúteos e isquiotibiales',s:['Apoyá la parte alta de la espalda en un banco y la barra, con almohadilla, sobre la cadera.','Pies al ancho de la cadera, ubicados para que arriba las tibias queden verticales.','Empujá con los talones y subí la cadera hasta que el torso quede paralelo al piso.','Apretá los glúteos arriba, con el mentón hacia el pecho, y bajá controlado.'],e:'arquear la espalda baja arriba en lugar de terminar el movimiento con la cadera.'},
+ 'Zancadas':{v:'Xcfs_3DMKlc',ch:'Bestcycling',m:'cuádriceps y glúteos',s:['De pie, da un paso largo hacia adelante.','Bajá hasta que la rodilla de atrás casi toque el piso; las dos rodillas cerca de 90°.','Torso derecho y rodilla de adelante alineada con el pie.','Empujá con el pie de adelante para volver.'],e:'dar pasos muy cortos o pisar con los pies en una misma línea, lo que te hace perder el equilibrio.'},
+ 'Jalón al pecho':{v:'HeX22vxgnsU',ch:'Henry Machuca',m:'dorsales y bíceps',s:['Sentate con los muslos trabados bajo el apoyo y agarrá la barra un poco más ancho que los hombros.','Inclinate apenas hacia atrás, con el pecho arriba.','Tirá la barra hasta la parte alta del pecho llevando los codos hacia abajo y atrás.','Subí controlado hasta estirar los brazos.'],e:'tirar la barra por detrás de la nuca o balancear el torso.'},
+ 'Curl martillo':{v:'RHdacbwKbTo',ch:'Your House Fitness',m:'braquial, antebrazo y bíceps',s:['Agarrá las mancuernas con las palmas mirándose entre sí.','Pegá los codos al cuerpo.','Subí sin girar la muñeca.','Bajá lento.'],e:'balancear el cuerpo para subir.'},
+ 'Face pull':{v:'tIuXc_X8T4I',ch:'Your House Fitness',m:'parte de atrás del hombro y espalda alta',s:['Poné la polea a la altura de la cara, con la cuerda.','Agarrá con las palmas hacia abajo y da un paso atrás.','Tirá la cuerda hacia la cara separando las manos, con los codos altos.','Al final, girá los brazos hacia atrás como mostrando los bíceps, y volvé lento.'],e:'usar demasiado peso y tirar echando el cuerpo hacia atrás.'},
+ 'Elevaciones laterales':{v:'V3LaKO8iZUE',ch:'Your House Fitness',m:'parte lateral del hombro',s:['De pie, mancuernas a los costados y codos apenas flexionados.','Subí los brazos hacia los costados hasta la altura de los hombros.','Guiá el movimiento con los codos, sin encoger los hombros.','Bajá lento.'],e:'usar impulso o subir los hombros hacia las orejas.'}
+};
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const EXN=Object.keys(EXI).map(k=>[norm(k),k]).sort((a,b)=>b[0].length-a[0].length);
+const info=name=>{const n=norm(name);if(!n)return null;const h=EXN.find(([k])=>n===k)||EXN.find(([k])=>n.includes(k));return h?EXI[h[1]]:null};
+function openInfo(name){if(!name)return toast('Escribí primero el nombre del ejercicio');const i=info(name),embed=i&&!window.claude;
+ const yt=i?'https://www.youtube.com/watch?v='+i.v:'https://www.youtube.com/results?search_query='+encodeURIComponent(name+' técnica correcta');
+ $('#shtitle').textContent=name;
+ $('#shbody').innerHTML=i?`${embed?`<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${i.v}?rel=0" title="Video: ${esc(name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`:`<p><a class="btn pri" href="${yt}" target="_blank" rel="noopener" style="color:#fff">Ver el video en YouTube</a></p>`}
+  <p class="meta">Video de ${esc(i.ch)} · <a href="${yt}" target="_blank" rel="noopener">Abrir en YouTube</a></p><p><b>Trabaja:</b> ${esc(i.m)}</p><ol class="steps">${i.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="err"><b>Error común:</b> ${esc(i.e)}</p>`
+  :`<p>Todavía no hay una explicación guardada para este ejercicio.</p><p><a class="btn pri" href="${esc(yt)}" target="_blank" rel="noopener" style="color:#fff">Buscar videos en YouTube</a></p>`;
+ $('#sheet').hidden=false;$('#sheet .ic').focus()}
+function closeInfo(){$('#sheet').hidden=true;$('#shbody').innerHTML=''}
 const S={tab:LS.get('gym.tab','train'),routines:LS.get('gym.routines',null)||clone(PRESET),workouts:LS.get('gym.workouts',[]),active:LS.get('gym.active',null),bar:LS.get('gym.bar',20),progEx:null,focus:null,histN:20};
 const T=Object.assign({total:90,left:90,end:0,run:false,doneAt:0},LS.get('gym.timer',{}));
 let cloud=null,q=Promise.resolve(),undoFn=null,toastT=0;
@@ -237,7 +290,7 @@ function trainIdle(){
   return `<div class="rc"><h3>${esc(r.name)}</h3><p class="meta">${r.ex.length} ejercicios · ${esc(r.ex.map(e=>e.name).filter(Boolean).join(', '))}</p><p class="meta">${lw?'Última vez: '+fmtDate(lw.date):'Nunca hecha'}</p><button class="btn pri" data-act="start" data-id="${esc(r.id)}">Empezar</button></div>`}).join('')}
  <div class="rc"><h3>Entrenamiento libre</h3><p class="meta">Arrancá vacío y agregá los ejercicios sobre la marcha.</p><button class="btn" data-act="start" data-id="">Empezar libre</button></div></div>`}
 function exCard(e,i){const pv=prevOf(e.name);const rests=[30,45,60,90,120,150,180,240];if(!rests.includes(e.rest))rests.push(e.rest);
- return `<article class="ex"><header><h3>${esc(e.name)}</h3><button class="ic" data-act="exdel" data-e="${i}" aria-label="Quitar ${esc(e.name)}">×</button></header>
+ return `<article class="ex"><header><h3>${esc(e.name)}</h3><div class="row"><button class="btn sm" data-act="info-e" data-e="${i}">Cómo se hace</button><button class="ic" data-act="exdel" data-e="${i}" aria-label="Quitar ${esc(e.name)}">×</button></div></header>
  <p class="prev">${pv?'Anterior ('+shortDate(pv.date)+'): '+pv.sets.map(s=>fmtKg(s.kg)+' × '+s.reps).join(' · '):'Primera vez con este ejercicio'}</p>
  <div class="sr h"><span>Serie</span><span>kg</span><span>Reps</span><span>Hecha</span><span></span></div>
  ${e.sets.map((s,j)=>`<div class="sr${s.done?' done':''}" data-row="${i}-${j}"><span class="n">${j+1}</span><input id="k${i}-${j}" inputmode="decimal" data-f="kg" data-e="${i}" data-s="${j}" value="${esc(fmtIn(s.kg))}" aria-label="kg, serie ${j+1}"><input id="r${i}-${j}" inputmode="numeric" data-f="reps" data-e="${i}" data-s="${j}" value="${esc(s.reps)}" aria-label="Repeticiones, serie ${j+1}"><button class="chk" data-act="toggle" data-e="${i}" data-s="${j}" aria-pressed="${!!s.done}" aria-label="Serie ${j+1} hecha">✓</button><button class="ic" data-act="setdel" data-e="${i}" data-s="${j}" aria-label="Borrar serie ${j+1}">×</button></div>`).join('')}
@@ -296,8 +349,8 @@ function renderProgress(){const W=S.workouts;
  ${W.length>S.histN?`<button class="btn sm" data-act="more" style="margin-top:8px">Ver más</button>`:''}</section></div>`}
 function renderRoutines(){return `<div class="rhead"><p class="meta">Tocá cualquier campo para editarlo. Los cambios se guardan solos.</p><button class="btn pri" data-act="r-new">Nueva rutina</button></div>`+
  (S.routines.length?'':'<p class="meta">No tenés rutinas. Creá una nueva.</p>')+S.routines.map((r,ri)=>`<section class="rcard"><div class="rtop"><input class="rname" id="rn${ri}" data-rf="name" data-r="${ri}" value="${esc(r.name)}" aria-label="Nombre de la rutina"><button class="btn sm pri" data-act="r-start" data-r="${ri}">Empezar</button></div>
- ${r.ex.map((x,xi)=>`<div class="er"><input class="en" id="en${ri}-${xi}" list="exnames" data-rf="name" data-r="${ri}" data-x="${xi}" value="${esc(x.name)}" placeholder="Ejercicio" aria-label="Ejercicio">${[['sets','Series'],['reps','Reps'],['kg','kg'],['rest','Desc. s']].map(([f,l])=>`<label><span>${l}</span><input id="${f}${ri}-${xi}" inputmode="decimal" data-rf="${f}" data-r="${ri}" data-x="${xi}" value="${esc(fmtIn(x[f]))}"></label>`).join('')}<div class="eb"><button class="ic" data-act="r-up" data-r="${ri}" data-x="${xi}" aria-label="Subir"${xi?'':' disabled'}>↑</button><button class="ic" data-act="r-exdel" data-r="${ri}" data-x="${xi}" aria-label="Quitar ejercicio">×</button></div></div>`).join('')}
- <div class="rfoot"><button class="btn sm" data-act="r-exadd" data-r="${ri}">+ Ejercicio</button><button class="btn sm" data-act="r-del" data-r="${ri}">Borrar rutina</button></div></section>`).join('')+`<datalist id="exnames">${known().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`}
+ ${r.ex.map((x,xi)=>`<div class="er"><div class="enw"><input class="en" id="en${ri}-${xi}" list="exnames" data-rf="name" data-r="${ri}" data-x="${xi}" value="${esc(x.name)}" placeholder="Ejercicio" aria-label="Ejercicio"><button class="ic" data-act="info-r" data-r="${ri}" data-x="${xi}" aria-label="Cómo se hace este ejercicio" title="Cómo se hace">?</button></div>${[['sets','Series'],['reps','Reps'],['kg','kg'],['rest','Desc. s']].map(([f,l])=>`<label><span>${l}</span><input id="${f}${ri}-${xi}" inputmode="decimal" data-rf="${f}" data-r="${ri}" data-x="${xi}" value="${esc(fmtIn(x[f]))}"></label>`).join('')}<div class="eb"><button class="ic" data-act="r-up" data-r="${ri}" data-x="${xi}" aria-label="Subir"${xi?'':' disabled'}>↑</button><button class="ic" data-act="r-exdel" data-r="${ri}" data-x="${xi}" aria-label="Quitar ejercicio">×</button></div></div>`).join('')}
+ <div class="rfoot"><button class="btn sm" data-act="r-exadd" data-r="${ri}">+ Ejercicio</button><button class="btn sm" data-act="r-del" data-r="${ri}">Borrar rutina</button></div></section>`).join('')+`<h2>Guía de ejercicios</h2><p class="meta" style="margin-bottom:12px">Tocá un ejercicio para ver el video, los pasos y el error más común.</p><div class="lib">${Object.keys(EXI).map(n=>`<button data-act="info" data-n="${esc(n)}">${esc(n)}<span>${esc(EXI[n].m)}</span></button>`).join('')}</div><datalist id="exnames">${known().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`}
 function renderTimer(){return `<div class="tw"><div id="dialfig"><svg id="dial"></svg><div class="tread"><b id="tleft"></b><span class="meta" id="tstate"></span></div></div>
  <div class="tctl"><div class="row">${[30,60,90,120,180,240].map(v=>`<button class="btn" data-act="rest" data-v="${v}">${mmss(v)}</button>`).join('')}</div>
  <div class="row"><button class="btn" data-act="t-adj" data-v="-15">−15 s</button><button class="btn pri" id="ttog" data-act="t-toggle" style="min-width:8em">Iniciar</button><button class="btn" data-act="t-adj" data-v="15">+15 s</button></div>
@@ -348,16 +401,20 @@ const A={
  sample:()=>{sample().forEach(putWorkout);render()},
  'sample-del':()=>{S.workouts.filter(w=>w.sample).forEach(w=>delWorkout(w.id));render()},
  more:()=>{S.histN+=20;render()},
+ info:b=>openInfo(b.dataset.n),
+ 'info-e':(b,i)=>openInfo(S.active.ex[i].name),
+ 'info-r':(b,i,j,ri)=>openInfo(S.routines[ri].ex[+b.dataset.x].name.trim()),
+ 'sh-close':closeInfo,
  undo:()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;f&&f()}
 };
-document.addEventListener('click',e=>{ensureAudio();const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f)f(b,+b.dataset.e,+b.dataset.s,+b.dataset.r)});
+document.addEventListener('click',e=>{ensureAudio();if(e.target.id==='sheet')return closeInfo();const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f)f(b,+b.dataset.e,+b.dataset.s,+b.dataset.r)});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.f&&S.active){S.active.ex[+d.e].sets[+d.s][d.f]=num(t.value);saveActive();if(d.f==='kg')drawBar()}
  else if(d.rest&&S.active){S.active.ex[+d.rest].rest=+t.value;saveActive()}
  else if(d.rf){const r=S.routines[+d.r];if(d.x===undefined)r.name=t.value;else{const x=r.ex[+d.x];x[d.rf]=d.rf==='name'?t.value:num(t.value)}saveRoutines()}
  else if(t.id==='progex'){S.progEx=t.value;render()}});
 document.addEventListener('focusin',e=>{const d=e.target.dataset;if(d&&d.f&&S.active){S.focus=[+d.e,+d.s];document.querySelectorAll('.sr.fo').forEach(r=>r.classList.remove('fo'));const row=document.querySelector(`[data-row="${d.e}-${d.s}"]`);if(row)row.classList.add('fo');drawBar()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newex'){e.preventDefault();A.exadd()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)return closeInfo();if(e.key==='Enter'&&e.target.id==='newex'){e.preventDefault();A.exadd()}});
 const td=new Date();$('#today').textContent=DAYL[td.getDay()]+' '+td.getDate()+' de '+MONL[td.getMonth()];
 setInterval(tick,250);
 const boot=d=>{if(d&&d.active!==undefined)S.active=d.active;if(d&&d.tab)S.tab=d.tab;render();connect()};
