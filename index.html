@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Diario de Gimnasio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f4f5f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Diario Gym">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -237,6 +245,16 @@ svg text{paint-order:stroke;stroke:var(--card);stroke-width:4px;font:500 12px In
 .pautas li{margin-bottom:10px}
 .err{background:#fdeeee;border-radius:10px;padding:12px 14px;margin:14px 0 0;color:#5a1d1d}
 .err b{color:var(--warn)}
+.dstrip{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:4px 0 14px;font-size:13px;color:var(--mute)}
+.dstrip p{margin:0;flex:1 1 16em}
+.dstrip b{color:var(--ink)}
+.dstrip.due{background:#fff7e6;border-color:#f3d48a;color:#5c4a1c}
+.dstrip.due b{color:#5c3d00}
+.datos{margin-top:28px;display:grid;gap:10px}
+.datos h2{margin:0}
+.datos p{margin:0}
+.offv{background:var(--card2);border-radius:10px;padding:16px;margin-bottom:10px;color:var(--mute)}
+.offv b{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -334,7 +352,7 @@ const info=name=>{const n=norm(name);if(!n)return null;const h=EXN.find(([k])=>n
 function openInfo(name){if(!name)return toast('Escribí primero el nombre del ejercicio');const i=info(name),embed=i&&!window.claude;
  const yt=i?'https://www.youtube.com/watch?v='+i.v:'https://www.youtube.com/results?search_query='+encodeURIComponent(name+' técnica correcta');
  $('#shtitle').textContent=name;
- $('#shbody').innerHTML=i?`${i.x?'<p class="err" style="margin:0 0 12px"><b>No es apto para tu plan.</b> Con sacroileítis conviene evitarlo. Hacelo solo si tu kinesiólogo o médico te da el OK.</p>':''}${embed?`<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${i.v}?rel=0" title="Video: ${esc(name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`:`<p><a class="btn pri" href="${yt}" target="_blank" rel="noopener">Ver el video en YouTube</a></p>`}
+ $('#shbody').innerHTML=i?`${i.x?'<p class="err" style="margin:0 0 12px"><b>No es apto para tu plan.</b> Con sacroileítis conviene evitarlo. Hacelo solo si tu kinesiólogo o médico te da el OK.</p>':''}${!navigator.onLine?`<div class="offv" role="note"><b>El video necesita conexión.</b> Los pasos de abajo sí funcionan sin internet.</div>`:embed?`<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${i.v}?rel=0" title="Video: ${esc(name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`:`<p><a class="btn pri" href="${yt}" target="_blank" rel="noopener">Ver el video en YouTube</a></p>`}
   <p class="meta">Video de ${esc(i.ch)} · <a href="${yt}" target="_blank" rel="noopener">Abrir en YouTube</a></p><p><b>Trabaja:</b> ${esc(i.m)}</p><ol class="steps">${i.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="err"><b>Error común:</b> ${esc(i.e)}</p>`
   :`<p>Todavía no hay una explicación guardada para este ejercicio.</p><p><a class="btn pri" href="${esc(yt)}" target="_blank" rel="noopener">Buscar videos en YouTube</a></p>`;
  $('#sheet').hidden=false;$('#sheet .ic').focus()}
@@ -468,7 +486,44 @@ function drawChart(){const s=$('#chart');if(!s)return;const W=s.clientWidth,H=s.
  if(best!==last)g+=`<text x="${Math.min(Math.max(X(best.t),m.l+30),W-m.r-30)}" y="${Y(best.v)-12}" text-anchor="middle" class="vl">Récord ${Math.round(best.v)}</text>`;
  s.innerHTML=g}
 function streak(){const wk=new Set(S.workouts.map(w=>+monday(parseD(w.date))));const d=monday(today0());if(!wk.has(+d))d.setDate(d.getDate()-7);let n=0;while(wk.has(+d)){n++;d.setDate(d.getDate()-7)}return n}
-function renderProgress(){const W=S.workouts;
+function renderProgress(){return dataStrip()+progBody()+dataSection()}
+/* ---- respaldo (export / import) ---- */
+const BK_APP='diario-gym',BK_VER=1;
+const gymKeys=()=>{const k=[];try{for(let i=0;i<localStorage.length;i++){const n=localStorage.key(i);if(n&&n.startsWith('gym.'))k.push(n)}}catch(e){}return k.sort()};
+const daysSince=ts=>Math.floor((Date.now()-ts)/864e5);
+const agoDays=n=>n<=0?'hoy':n===1?'ayer':'hace '+n+' días';
+const dmy=ts=>{const d=new Date(ts);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+function backupDue(){const real=S.workouts.filter(w=>!w.sample);if(!real.length)return false;const last=LS.get('gym.backup',null);
+ if(!last)return daysSince(Math.min(...real.map(w=>w.ts||+parseD(w.date))))>14;
+ return daysSince(last)>14&&real.some(w=>(w.ts||+parseD(w.date))>last)}
+function dataStrip(){const last=LS.get('gym.backup',null),due=backupDue();
+ return `<div class="dstrip${due?' due':''}" role="note"><p><b>${due?'Hacé un respaldo:':'Tus datos viven solo en este dispositivo.'}</b> ${due?(last?'el último fue '+agoDays(daysSince(last))+' y anotaste entrenamientos nuevos.':'todavía no guardaste ninguno y ya tenés entrenamientos anotados.')+' Si se borran los datos del navegador o cambiás de celular, se pierden.':'Si se borran los datos del navegador o cambiás de celular, se pierden. Último respaldo: '+(last?agoDays(daysSince(last)):'nunca')+'.'}</p><button class="btn sm ${due?'line':'text'}" data-act="${due?'exp':'go-data'}">${due?'Exportar respaldo':'Ver Datos'}</button></div>`}
+function dataSection(){const last=LS.get('gym.backup',null);
+ return `<section class="card datos" id="datos"><h2>Datos</h2><p class="meta">Todo lo que anotás se guarda solo en este dispositivo, en este navegador. Exportá un respaldo de vez en cuando y guardalo en Drive, el mail o donde quieras.</p>
+ <p class="meta"><b>Último respaldo:</b> ${last?agoDays(daysSince(last))+' ('+dmy(last)+')':'nunca'}</p>
+ <div class="row"><button class="btn line" data-act="exp">Exportar respaldo</button><button class="btn line" data-act="imp">Importar respaldo</button><input type="file" id="impfile" accept="application/json,.json" hidden></div></section>`}
+function exportBackup(){const data={};gymKeys().forEach(k=>{const raw=localStorage.getItem(k);try{data[k]=JSON.parse(raw)}catch(e){data[k]=raw}});
+ const now=Date.now(),file={app:BK_APP,version:BK_VER,exported:new Date(now).toISOString(),data};
+ try{const blob=new Blob([JSON.stringify(file,null,1)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='diario-gym-respaldo-'+ymd(new Date(now))+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  LS.set('gym.backup',now);render();toast('Respaldo descargado')}catch(e){toast('No se pudo crear el archivo de respaldo')}}
+function readBackup(text){let f;try{f=JSON.parse(text)}catch(e){return null}
+ if(!f||f.app!==BK_APP||typeof f.data!=='object'||!f.data||Array.isArray(f.data))return null;
+ const keys=Object.keys(f.data).filter(k=>k.startsWith('gym.'));if(!keys.length)return null;
+ const wk=f.data['gym.workouts'],rt=f.data['gym.routines'];if(wk!=null&&!Array.isArray(wk))return null;if(rt!=null&&!Array.isArray(rt))return null;
+ const when=Date.parse(f.exported);return{f,keys,wk:wk||[],rt:rt||[],when:isNaN(when)?null:when}}
+function importBackup(file){if(!file)return;const rd=new FileReader();
+ rd.onload=()=>{const b=readBackup(String(rd.result||''));$('#impfile').value='';
+  if(!b)return ask('Ese archivo no es un respaldo de Diario Gym','Elegí un archivo .json que hayas exportado desde esta app.','Entendido',false,()=>{});
+  const n=b.wk.length,r=b.rt.length;
+  ask('¿Reemplazar tus datos con este respaldo?',`${n} ${n===1?'entrenamiento':'entrenamientos'}, ${r} ${r===1?'rutina':'rutinas'}${b.when?', del '+dmy(b.when):''}. Lo que tenés ahora en este dispositivo se reemplaza.`,'Reemplazar',true,()=>{
+   try{const data=Object.assign({},b.f.data);if(data['gym.routines']&&data['gym.plan']==null)data['gym.plan']='sacro1';if(data['gym.backup']==null&&b.when)data['gym.backup']=b.when;
+    const prev={};gymKeys().forEach(k=>prev[k]=localStorage.getItem(k));
+    try{Object.keys(prev).forEach(k=>{if(!(k in data))localStorage.removeItem(k)});Object.keys(data).filter(k=>k.startsWith('gym.')).forEach(k=>localStorage.setItem(k,JSON.stringify(data[k])))}
+    catch(e){Object.keys(data).forEach(k=>{try{localStorage.removeItem(k)}catch(_){}});Object.entries(prev).forEach(([k,v])=>{try{localStorage.setItem(k,v)}catch(_){}});throw e}
+    LS.set('gym.tab','progress');location.reload()}catch(e){toast('No se pudo importar el respaldo. Tus datos quedaron como estaban.')}})};
+ rd.onerror=()=>toast('No se pudo leer el archivo');rd.readAsText(file)}
+function progBody(){const W=S.workouts;
  if(!W.length)return `<div class="empty"><h2>Todavía no hay entrenamientos</h2><p>Cuando termines tu primer entrenamiento vas a ver acá tus pesos, récords y volumen semanal. Para probar cómo se ve, cargá un historial de ejemplo y borralo cuando quieras.</p><button class="btn" data-act="sample">Cargar historial de ejemplo</button></div>`;
  const cnt={},top={};W.forEach(w=>w.ex.forEach(e=>{if(e.u||!e.sets.some(s=>s.kg>0))return;cnt[e.name]=(cnt[e.name]||0)+1;top[e.name]=Math.max(top[e.name]||0,...e.sets.map(s=>s.kg))}));const names=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||top[b]-top[a]||a.localeCompare(b));
  if(!names.includes(S.progEx))S.progEx=names[0];
@@ -565,6 +620,9 @@ const A={
  sample:()=>{sample().forEach(putWorkout);render()},
  'sample-del':()=>{S.workouts.filter(w=>w.sample).forEach(w=>delWorkout(w.id));render()},
  more:()=>{S.histN+=20;render()},
+ exp:exportBackup,
+ imp:()=>$('#impfile').click(),
+ 'go-data':()=>{const d=$('#datos');if(d)d.scrollIntoView({behavior:'smooth',block:'start'})},
  info:b=>openInfo(b.dataset.n),
  'info-e':(b,i)=>openInfo(S.active.ex[i].name),
  'info-r':(b,i,j,ri)=>openInfo(S.routines[ri].ex[+b.dataset.x].name.trim()),
@@ -578,6 +636,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(d.rf){const r=S.routines[+d.r];if(d.x===undefined)r.name=t.value;else{const x=r.ex[+d.x];x[d.rf]=d.rf==='name'?t.value:num(t.value)}saveRoutines()}
  else if(t.id==='progex'){S.progEx=t.value;render()}
  else if(t.id==='libq'||t.id==='libday')filterLib()});
+document.addEventListener('change',e=>{if(e.target.id==='impfile')importBackup(e.target.files&&e.target.files[0])});
 document.addEventListener('focusin',e=>{const d=e.target.dataset;if(e.target.tagName==='INPUT'&&e.target.hasAttribute('inputmode')){const t=e.target;setTimeout(()=>{if(document.activeElement===t)t.select()},0)}if(d&&d.f&&S.active){S.focus=[+d.e,+d.s];document.querySelectorAll('.sr.fo').forEach(r=>r.classList.remove('fo'));const row=document.querySelector(`[data-row="${d.e}-${d.s}"]`);if(row)row.classList.add('fo');drawBar()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#confirm').hidden)return closeAsk();if(e.key==='Escape'&&!$('#mmenu').hidden){closeMore();return $('#morebtn').focus()}if(e.key==='Escape'&&!$('#sheet').hidden)return closeInfo();if(e.key==='Enter'&&e.target.id==='newex'){e.preventDefault();A.exadd()}});
 const td=new Date();$('#today').textContent=DAYL[td.getDay()]+' '+td.getDate()+' de '+MONL[td.getMonth()];
@@ -586,6 +645,8 @@ const boot=d=>{if(d&&d.active!==undefined)S.active=d.active;if(d&&d.tab)S.tab=d.
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({active:S.active,tab:S.tab}));
 hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data||{});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
+window.addEventListener('online',()=>{if(!$('#sheet').hidden&&$('#shbody .offv'))openInfo($('#shtitle').textContent)});
 }
 </script>
 </body>
